@@ -26,11 +26,7 @@ class SupplyRequestPolicy
      */
     public function update(User $user, SupplyRequest $supplyRequest): bool
     {
-        if ($this->view($user, $supplyRequest) && $supplyRequest->isDraft()) {
-            return true ;
-        }
-        return Response::deny('No tienes permiso para ver esta solicitud.');
-
+       return $this->view($user, $supplyRequest) && $supplyRequest->isDraft();
     }
 
 }

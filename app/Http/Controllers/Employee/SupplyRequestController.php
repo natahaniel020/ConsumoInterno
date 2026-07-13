@@ -27,6 +27,7 @@ class SupplyRequestController extends Controller
             ->take(5)
             ->get();
 
+            
         return view('employee.dashboard', compact('stats', 'recentRequests'));
     }
 
