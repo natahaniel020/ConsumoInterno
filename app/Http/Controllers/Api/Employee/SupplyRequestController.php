@@ -32,43 +32,42 @@ class SupplyRequestController extends Controller
     //------------------------------------------------------------------------------------------------------------
     public function store(Request $request)
     {
-            $validated = $request->validate([
-                'priority'                 => 'required|in:low,medium,high',
-                'notes'                    => 'nullable|string|max:500',
-                'items'                    => 'required|array|min:1',
-                'items.*.item_id'          => 'required|exists:items,id',
-                'items.*.quantity'         => 'required|integer|min:1',
-                'items.*.justification'    => 'nullable|string|max:255',
+        $validated = $request->validate([
+            'priority'                 => 'required|in:low,medium,high',
+            'notes'                    => 'nullable|string|max:500',
+            'items'                    => 'required|array|min:1',
+            'items.*.item_id'          => 'required|exists:items,id',
+            'items.*.quantity'         => 'required|integer|min:1',
+            'items.*.justification'    => 'nullable|string|max:255',
+        ]);
+
+        $supplyRequest = DB::transaction(function () use ($validated) {
+            $supplyRequest = SupplyRequest::create([
+                'employee_id'   => auth()->id(),
+                'department_id' => auth()->user()->department_id,
+                'priority'      => $validated['priority'],
+                'notes'         => $validated['notes'] ?? null,
             ]);
 
-            $supplyRequest = DB::transaction(function () use ($validated) {
-                $supplyRequest = SupplyRequest::create([
-                    'employee_id'   => auth()->id(),
-                    'department_id' => auth()->user()->department_id,
-                    'priority'      => $validated['priority'],
-                    'notes'         => $validated['notes'] ?? null,
+            foreach ($validated['items'] as $item) {
+                $supplyRequest->requestItems()->create([
+                    'item_id'       => $item['item_id'],
+                    'quantity'      => $item['quantity'],
+                    'justification' => $item['justification'] ?? null,
                 ]);
+            }
 
-                foreach ($validated['items'] as $item) {
-                    $supplyRequest->requestItems()->create([
-                        'item_id'       => $item['item_id'],
-                        'quantity'      => $item['quantity'],
-                        'justification' => $item['justification'] ?? null,
-                    ]);
-                }
+            return $supplyRequest;
+        });
 
-                return $supplyRequest;
-            });
+        $supplyRequest->load('requestItems.item');
 
-            $supplyRequest->load('requestItems.item');
-
-            return response()->json([
-                'message' => 'Solicitud creada correctamente',
-                'data'    => $supplyRequest,
-            ], 201);
+        return response()->json([
+            'message' => 'Solicitud creada correctamente',
+            'data'    => $supplyRequest,
+        ], 201);
     }
     
-
     //------------------------------------------------------------------------------------------------------------
 
     public function show(SupplyRequest $supplyRequest)
@@ -87,15 +86,36 @@ class SupplyRequestController extends Controller
         $this->authorize('update', $supplyRequest);
 
         $validated = $request->validate([
-            'priority' => 'required|in:low,medium,high',
-            'notes'    => 'nullable|string|max:500',
+            'priority'                 => 'required|in:low,medium,high',
+            'notes'                    => 'nullable|string|max:500',
+            'items'                    => 'required|array|min:1',
+            'items.*.item_id'          => 'required|exists:items,id',
+            'items.*.quantity'         => 'required|integer|min:1',
+            'items.*.justification'    => 'nullable|string|max:255',
         ]);
 
-        $supplyRequest->update($validated);
+        DB::transaction(function () use ($validated, $supplyRequest) {
+            $supplyRequest->update([
+                'priority' => $validated['priority'],
+                'notes'    => $validated['notes'] ?? null,
+            ]);
+
+            $supplyRequest->requestItems()->delete();
+
+            foreach ($validated['items'] as $item) {
+                $supplyRequest->requestItems()->create([
+                    'item_id'       => $item['item_id'],
+                    'quantity'      => $item['quantity'],
+                    'justification' => $item['justification'] ?? null,
+                ]);
+            }
+        });
+
+        $supplyRequest->load('requestItems.item');
 
         return response()->json([
             'message' => 'Solicitud actualizada correctamente',
-            'data' => $supplyRequest,
+            'data'    => $supplyRequest,
         ]);
     }
 

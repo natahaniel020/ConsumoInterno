@@ -11,6 +11,7 @@ class AdminController extends Controller
     public function index()
     {
         $requests = SupplyRequest::with(['employee', 'department'])
+            ->withCount('requestItems')
             ->where('status', 'approved')
             ->orderBy('approved_at')
             ->get();
@@ -56,6 +57,11 @@ class AdminController extends Controller
             'supplyRequests as rejected_count'  => fn ($q) => $q->where('status', 'rejected'),
             'supplyRequests as delivered_count' => fn ($q) => $q->where('status', 'delivered'),
         ])->orderBy('name')->get();
+
+        $departments->each(function ($dept) {
+            $dept->total_count = $dept->pending_count + $dept->approved_count
+                + $dept->rejected_count + $dept->delivered_count;
+        });
 
         return response()->json([
             'total_requests'   => SupplyRequest::count(),

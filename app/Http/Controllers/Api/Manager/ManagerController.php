@@ -29,6 +29,7 @@ class ManagerController extends Controller
     public function index()
     {
         $requests = SupplyRequest::with(['employee', 'department'])
+            ->withCount('requestItems')
             ->where('department_id', auth()->user()->department_id)
             ->where('status','pending')
             ->orderBy('created_at', 'desc')
